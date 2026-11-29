@@ -59,7 +59,7 @@ Backend đọc `../.env` và tự ghép chuỗi kết nối từ `POSTGRES_*` + 
 |---|---|
 | `npm run dev` | Next.js dev server |
 | `npm run build` · `npm start` | Build standalone · chạy bản build |
-| `npm run typecheck` · `npm run lint` | `tsc --noEmit` · ESLint |
+| `npm run typecheck` · `npm run lint` | `next typegen` (sinh kiểu `LayoutProps`, `PageProps` vào `.next/types`, cần trên máy sạch như CI) + `tsc --noEmit` · ESLint |
 | `npm test` · `npm run test:cov` | Unit + component test (Vitest + Testing Library, jsdom) · kèm coverage → `coverage/` |
 | `npm run test:all` | typecheck + lint + test kèm coverage + build |
 
