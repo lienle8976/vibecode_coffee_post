@@ -1,0 +1,62 @@
+@startuml 01-tong-quan
+' Sơ đồ use case tổng quan — CoffeePOS
+' Mô tả chi tiết: ../use-case.md · chi tiết luồng bán hàng: 02-ban-hang.puml
+' Luật nghiệp vụ chính ghi ngay dưới tên use case (chữ nghiêng nhỏ).
+' Bố cục: mũi tên dài "--" sang cột mới, mũi tên ngắn "-" / "." giữ cùng cột (xếp dọc).
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #EEF8E8
+  BorderColor #5FA845
+}
+
+' ===== Tác nhân =====
+' Nhân viên: tác nhân trừu tượng, mọi vai trò đều phải đăng nhập
+actor "Nhân viên" as NhanVien
+actor "Thu ngân" as ThuNgan
+actor "Quản lý" as QuanLy
+actor "Pha chế" as PhaChe
+actor "Chủ quán\n(admin)" as ChuQuan
+actor "GrabFood /\nShopeeFood" as AppGiaoHang <<hệ thống ngoài>>
+
+NhanVien <|-- ThuNgan
+NhanVien <|- PhaChe
+NhanVien <|-- ChuQuan
+' Giả định: Quản lý có quyền như Thu ngân (đề chưa nêu quyền riêng)
+ThuNgan <|- QuanLy
+
+rectangle "CoffeePOS" {
+  usecase "UC01 Đăng nhập\n<size:10><i>chỉ nhân viên đã đăng nhập mới tạo được đơn</i></size>" as UC01
+  usecase "UC02 Thanh toán (tạo đơn)\n<size:10><i>≥ 1 món, mỗi món 1–50 ly</i></size>\n<size:10><i>tổng tiền tính trên server theo giá Sản phẩm</i></size>" as UC02
+  usecase "UC08 In hóa đơn mã CP-…" as UC08
+  usecase "UC09 Nhận đơn GrabFood / ShopeeFood" as UC09
+  usecase "UC10 Nhận đơn ở màn quầy pha" as UC10
+  usecase "UC11 Quản lý sản phẩm\n<size:10><i>thêm món, sửa giá — chỉ admin</i></size>" as UC11
+  usecase "UC12 Xem tình trạng kiểm thử tự động\n<size:10><i>chỉ admin</i></size>" as UC12
+}
+
+' ===== Nhân viên (mọi vai trò) =====
+NhanVien --> UC01
+
+' ===== Thu ngân (và Quản lý) =====
+ThuNgan --> UC02
+ThuNgan --> UC08
+ThuNgan --> UC09
+
+' ===== Pha chế =====
+PhaChe --> UC10
+
+' ===== Chủ quán =====
+ChuQuan --> UC11
+ChuQuan --> UC12
+
+' ===== Hệ thống ngoài =====
+UC09 -- AppGiaoHang
+
+' ===== Quan hệ giữa các use case =====
+UC08 .> UC02 : <<extend>>
+UC09 .> UC02 : <<include>>
+
+@enduml

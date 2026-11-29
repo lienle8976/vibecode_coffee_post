@@ -1,0 +1,101 @@
+// Mô hình dữ liệu CoffeePOS. Đổi cấu trúc: sửa file này rồi `npm run db:migrate -- --name <ten>`.
+// Ràng buộc CHECK (Prisma không khai báo được) viết tay trong file migration.sql.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN // Chủ quán
+  MANAGER // Quản lý
+  CASHIER // Thu ngân
+  BARISTA // Pha chế
+}
+
+enum Size {
+  S
+  M
+  L
+}
+
+enum OrderSource {
+  COUNTER
+  GRABFOOD
+  SHOPEEFOOD
+}
+
+enum OrderStatus {
+  PENDING // chờ pha
+  DONE // đã pha xong
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique @db.VarChar(50)
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name") @db.VarChar(100)
+  role         Role
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  orders       Order[]
+
+  @@map("users")
+}
+
+model Product {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique @db.VarChar(100)
+  category   String      @db.VarChar(50)
+  /// Giá size S / M, số nguyên VND. Size L cộng phụ thu (src/orders/pricing.ts)
+  price      Int
+  isActive   Boolean     @default(true) @map("is_active")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  orderItems OrderItem[]
+
+  @@map("products")
+}
+
+model Order {
+  id           Int         @id @default(autoincrement())
+  /// Mã hóa đơn CP-000123, sinh từ id
+  code         String      @unique @db.VarChar(20)
+  source       OrderSource @default(COUNTER)
+  /// Mã đơn trên GrabFood / ShopeeFood (nhập tay, tùy chọn)
+  externalCode String?     @map("external_code") @db.VarChar(50)
+  status       OrderStatus @default(PENDING)
+  total        Int
+  createdById  Int         @map("created_by")
+  createdBy    User        @relation(fields: [createdById], references: [id])
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt  DateTime?   @map("completed_at") @db.Timestamptz(3)
+  items        OrderItem[]
+
+  @@index([status, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          Int     @id @default(autoincrement())
+  orderId     Int     @map("order_id")
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   Int     @map("product_id")
+  product     Product @relation(fields: [productId], references: [id])
+  /// Tên và đơn giá chụp lại lúc bán: hóa đơn cũ không đổi khi admin sửa giá
+  productName String  @map("product_name") @db.VarChar(100)
+  size        Size
+  qty         Int
+  unitPrice   Int     @map("unit_price")
+  lineTotal   Int     @map("line_total")
+
+  @@index([orderId])
+  @@map("order_items")
+}

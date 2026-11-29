@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+coverage
+.env
+.env.*
+*.log
+README.md
+AGENTS.md
+CLAUDE.md
+reports
+# Test chỉ chạy ngoài image (npm test / CI), không cần cho next build
+src/**/*.test.ts
+src/**/*.test.tsx
+src/test
+vitest.config.mts
+vitest.setup.ts

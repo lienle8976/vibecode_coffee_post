@@ -1,0 +1,26 @@
+# Stack RIÊNG cho E2E / accessibility / smoke test — không đụng tới stack "coffeepos" đang dùng.
+# Không chạy tay: dùng `node scripts/e2e-stack.mjs up|down` (tự sinh mật khẩu ngẫu nhiên, cổng 3100 / 4100 / 5435).
+# CSDL nằm trên tmpfs (RAM): mỗi lần up là dữ liệu mẫu mới, down là mất sạch.
+name: coffeepos-e2e
+
+services:
+  db:
+    container_name: coffeepos_e2e_db
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  backend:
+    image: coffeepos-e2e-backend
+    container_name: coffeepos_e2e_backend
+
+  frontend:
+    image: coffeepos-e2e-frontend
+    container_name: coffeepos_e2e_frontend
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes: !reset {}

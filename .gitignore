@@ -1,0 +1,39 @@
+# Thư viện, kết quả build
+node_modules/
+dist/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma Client sinh tự động
+backend/src/generated/
+
+# Biến môi trường (chỉ commit .env.example)
+.env*
+!.env.example
+
+# File sao lưu CSDL: chứa dữ liệu thật, không commit
+database/backups/*
+!database/backups/.gitkeep
+
+# Kết quả test / độ phủ / báo cáo (sinh lại mỗi lần chạy; CI lưu thành artifact)
+coverage/
+reports/
+test-results/
+playwright-report/
+blob-report/
+
+# Vercel
+.vercel
+
+# Claude Code: cấu hình riêng từng máy
+.claude/settings.local.json
+
+# Log, hệ điều hành, IDE
+npm-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+*.pem

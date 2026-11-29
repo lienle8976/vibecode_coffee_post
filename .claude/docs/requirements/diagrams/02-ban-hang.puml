@@ -1,0 +1,48 @@
+@startuml 02-ban-hang
+' Sơ đồ use case chi tiết — UC02 Thanh toán (tạo đơn) của CoffeePOS
+' Luồng: checkout.html → POST /api/orders → lưu orders + order_items → receipt.html
+' Mô tả chi tiết, luật L1–L5: ../use-case.md
+' Sơ đồ chỉ mô tả yêu cầu (hệ thống phải làm gì). Lỗi thật của server.js ghi ở use-case.md mục 7, không vẽ ở đây.
+' Chữ cam: thay đổi giữa chừng của đề.
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #EEF8E8
+  BorderColor #5FA845
+}
+
+' ===== Tác nhân =====
+actor "Thu ngân" as ThuNgan
+actor "GrabFood /\nShopeeFood" as AppGiaoHang <<hệ thống ngoài>>
+
+rectangle "CoffeePOS — Bán hàng (POST /api/orders)" {
+  usecase "UC02 Thanh toán (tạo đơn)" as UC02
+  usecase "UC03 Chọn món, size, số lượng\n<size:10><i>checkout.html</i></size>" as UC03
+  usecase "UC04 Kiểm tra đăng nhập\n<size:10><i>authorize() — L4</i></size>" as UC04
+  usecase "UC05 Kiểm tra luật đơn\n<size:10><i>≥ 1 món (L3), qty nguyên 1–50 (L2)</i></size>" as UC05
+  usecase "UC06 Tính tổng tiền trên server\n<size:10><i>giá từ bảng products, bỏ price gửi lên — L1</i></size>" as UC06
+  usecase "UC07 Cộng phụ thu size L\n<size:10><i>+6.000đ mỗi ly — L5</i></size>\n<size:10><color:#C77700><i>thay đổi giữa chừng</i></color></size>" as UC07
+  usecase "UC08 In hóa đơn mã CP-…\n<size:10><i>receipt.html</i></size>" as UC08
+  usecase "UC09 Nhận đơn GrabFood / ShopeeFood" as UC09
+}
+
+' ===== Thu ngân =====
+ThuNgan --> UC02
+ThuNgan --> UC08
+ThuNgan --> UC09
+
+' ===== Hệ thống ngoài =====
+UC09 -- AppGiaoHang
+
+' ===== Quan hệ giữa các use case =====
+UC02 ..> UC03 : <<include>>
+UC02 ..> UC04 : <<include>>
+UC02 ..> UC05 : <<include>>
+UC02 ..> UC06 : <<include>>
+UC07 .> UC06 : <<extend>>\n[size = L]
+UC08 ..> UC02 : <<extend>>\n[tạo đơn thành công]
+UC09 ..> UC02 : <<include>>
+
+@enduml

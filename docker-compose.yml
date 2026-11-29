@@ -1,0 +1,62 @@
+# CoffeePOS: PostgreSQL + Backend (NestJS + Prisma) + Frontend (Next.js)
+# Chạy:  docker compose up -d --build     → http://localhost:3000
+# Cấu hình đọc từ file .env ở thư mục này (sao chép từ .env.example).
+name: coffeepos
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: coffeepos_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-coffeepos}
+      POSTGRES_USER: ${POSTGRES_USER:-coffeepos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD trong .env}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:${DB_PORT:-5434}:5432" # chỉ mở cho máy này (dùng khi chạy backend ngoài Docker)
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    image: coffeepos-backend
+    container_name: coffeepos_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-coffeepos}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-coffeepos}
+      JWT_SECRET: ${JWT_SECRET:?Thiếu JWT_SECRET trong .env}
+      PORT: 4000
+      COOKIE_SECURE: ${COOKIE_SECURE:-false} # true khi chạy sau HTTPS
+      SEED_ON_START: ${SEED_ON_START:-true} # chỉ thêm dữ liệu mẫu khi CSDL còn trống
+      TEST_CHECKLIST_PATH: /app/docs/TEST_CHECKLIST.md
+    volumes:
+      # Màn "Kiểm thử" của chủ quán (GET /api/test-checklist): CHỈ mount đúng file này, read-only (không mount cả thư mục gốc có .env)
+      - ./TEST_CHECKLIST.md:/app/docs/TEST_CHECKLIST.md:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-4000}:4000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:4000 # /api/* của Next.js chuyển tiếp sang backend trong mạng Docker
+    image: coffeepos-frontend
+    container_name: coffeepos_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+
+volumes:
+  db_data:

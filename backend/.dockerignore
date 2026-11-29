@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+src/generated
+test
+*.spec.ts
+.env
+.env.*
+*.log
+README.md
+AGENTS.md
+CLAUDE.md
+reports
+vitest.config*.ts

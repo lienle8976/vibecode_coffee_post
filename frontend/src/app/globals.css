@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-coffee-900: #3e2723;
+  --color-coffee-700: #5d4037;
+  --color-coffee-600: #6d4c41;
+  --color-coffee-100: #efebe9;
+  --color-grab: #00843d; /* đậm hơn màu thương hiệu #00b14f để chữ trắng đạt WCAG AA 4.5:1 */
+  --color-shopee: #c9381b; /* gốc #ee4d2d — chỉnh để chữ trắng đạt 4.5:1 */
+  --font-sans: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  @apply bg-stone-100 text-stone-900 antialiased;
+}
+
+/* Hóa đơn khổ 80 mm: in chỉ phần hóa đơn */
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}

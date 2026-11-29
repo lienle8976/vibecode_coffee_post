@@ -1,0 +1,154 @@
+# CI CoffeePOS — chạy toàn bộ kiểm thử tự động khi tạo / cập nhật Pull Request (và khi push lên main).
+# KHÔNG deploy. Mật khẩu / khóa trong file này chỉ dùng cho container CI dùng xong bỏ, không phải bí mật thật.
+# Bảo vệ nhánh main: Settings → Branches → Require status checks: backend, frontend, e2e.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  NODE_VERSION: "24"
+
+jobs:
+  backend:
+    name: backend (static · unit · API · auth · integration · DB · security · perf · coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: coffeepos
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: coffeepos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U coffeepos" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Chỉ database *_test (test/test-database.ts từ chối tên khác)
+      TEST_DATABASE_URL: postgresql://coffeepos:ci_only_password@localhost:5432/coffeepos_test
+      JWT_SECRET: ci-only-secret-khong-dung-cho-production-0123456789
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npx prisma generate
+
+      - name: "1. Static analysis: typecheck"
+        run: npm run typecheck
+      - name: "1. Static analysis: lint (oxlint)"
+        run: npm run lint
+      - name: "9. Security: npm audit"
+        run: npm audit --audit-level=moderate
+
+      - name: "2. Unit test + coverage"
+        run: npm run test:cov
+      - name: "4·5·7·8·9·12. Integration, API, Auth, DB, Security, Regression + coverage"
+        run: npm run test:e2e:cov
+      - name: "10. Performance / load"
+        run: npm run test:perf
+      - name: "Build"
+        run: npm run build
+
+      - name: Tóm tắt coverage + hiệu năng
+        if: always()
+        working-directory: .
+        run: |
+          node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+          if [ -f backend/reports/perf.json ]; then
+            { echo; echo "### Hiệu năng (autocannon)"; echo '```json'; cat backend/reports/perf.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-reports
+          path: |
+            backend/coverage/
+            backend/reports/
+          retention-days: 14
+
+  frontend:
+    name: frontend (static · unit · component · coverage · build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+
+      - name: "1. Static analysis: typecheck"
+        run: npm run typecheck
+      - name: "1. Static analysis: lint (ESLint)"
+        run: npm run lint
+      - name: "9. Security: npm audit"
+        run: npm audit --audit-level=moderate
+      - name: "2·3. Unit + component test + coverage"
+        run: npm run test:cov
+      - name: "Build (next build)"
+        run: npm run build
+
+      - name: Tóm tắt coverage
+        if: always()
+        working-directory: .
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-reports
+          path: |
+            frontend/coverage/
+            frontend/reports/
+          retention-days: 14
+
+  e2e:
+    name: e2e (Docker build · smoke · E2E · accessibility)
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      - name: Build + chạy stack Docker riêng cho E2E (CSDL tạm trên tmpfs)
+        run: node scripts/e2e-stack.mjs up
+      - name: "13. Smoke test"
+        run: node scripts/smoke.mjs http://localhost:3100
+        env: { SMOKE_USER: thungan1, SMOKE_PASSWORD: "123456" } # tài khoản mẫu của stack E2E
+      - name: "6·11. E2E + accessibility (Playwright + axe)"
+        run: npm test
+        working-directory: e2e
+
+      - name: Log container khi lỗi
+        if: failure()
+        run: node scripts/e2e-stack.mjs logs
+      - name: Tắt stack
+        if: always()
+        run: node scripts/e2e-stack.mjs down
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-reports
+          path: |
+            e2e/reports/
+            e2e/test-results/
+          retention-days: 14
